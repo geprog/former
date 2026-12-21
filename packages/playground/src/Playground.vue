@@ -131,7 +131,7 @@ import Button from '@/sample/Button.vue';
 import Checkbox from '@/sample/Checkbox.vue';
 import Select from '@/sample/Select.vue';
 import { engine, playgroundSource } from './formula';
-import { usePresets } from './presets';
+import { useFormulaComponents, usePresets } from './presets';
 
 const mode = useStorage<Mode>('former:mode', 'build');
 const presets = usePresets();
@@ -296,11 +296,10 @@ const jsonSchema = computed<string>({
 
 const data = useStorage<FormData>('former:data', {});
 
-const activeComponents = computed(() => {
-  // fall back to the first preset if the stored id doesn't exist (anymore)
-  const preset = presets.value.find(preset => preset.id === presetId.value) ?? presets.value[0];
-  return preset.components;
-});
+// fall back to the first preset if the stored id doesn't exist (anymore)
+const activePreset = computed(() => presets.value.find(preset => preset.id === presetId.value) ?? presets.value[0]);
+// the formulas are added to the active preset only, so that its components are the ones provided to the formula editors
+const activeComponents = useFormulaComponents(activePreset);
 
 // the name of a node, or the label of its component for nodes without a name (e.g. layout components)
 function nodeLabel(node: SchemaNode): string {
