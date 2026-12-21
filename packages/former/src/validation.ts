@@ -76,7 +76,7 @@ function areNodesValid(nodes: SchemaNode[], data: FieldData | FormData, scopes: 
       }),
     ];
     // only the shown children are rendered, e.g. not the ones of removed columns
-    const children = components[node.type]?.shownChildren?.(node) ?? nodeChildren(node);
+    const children = components[node.type]?.shownChildren?.(node, nodeData) ?? nodeChildren(node);
     if (isListNode(node, nodeData, components)) {
       const items = Array.isArray(nodeData)
         ? nodeData

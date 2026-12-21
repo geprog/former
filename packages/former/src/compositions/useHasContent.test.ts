@@ -161,6 +161,35 @@ describe('useHasContent in a form', () => {
     expect(hasContentInForm([layout], { b: 'value' }, { components })).toBe(false);
   });
 
+  it('passes the data of the node to the shown children of its component', () => {
+    const layout: SchemaNode = {
+      type: 'layout',
+      children: {
+        first: [
+          { ...text, name: 'a' },
+        ],
+        second: [
+          { ...text, name: 'b' },
+        ],
+      },
+    };
+    const components = ref<FormComponents>({
+      layout: {
+        label: 'Layout',
+        propsSchema: [],
+        component: {},
+        // a layout node has the data around it
+        shownChildren: (node, data) => (node.children as Record<string, SchemaNode[]>)[(data as FormData).second
+          ? 'second'
+          : 'first']!,
+      },
+    });
+
+    expect(hasContentInForm([layout], { a: 'value' }, { components })).toBe(true);
+    expect(hasContentInForm([layout], { a: 'value', second: true }, { components })).toBe(false);
+    expect(hasContentInForm([layout], { b: 'value', second: true }, { components })).toBe(true);
+  });
+
   it('is false for components without shown children even if they have no children at all', () => {
     const components = ref<FormComponents>({
       layout: {

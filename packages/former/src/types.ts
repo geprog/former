@@ -83,8 +83,9 @@ export type FormFieldType = {
   // whether the data of the component is a list whose items each render its children (e.g. a repeater),
   // only needed to detect lists without data, as an array is detected as list anyway
   isList?: boolean;
-  // the children the component renders, if it doesn't render all of them (e.g. columns only render the children of their columns)
-  shownChildren?: (node: SchemaNode) => SchemaNode[];
+  // the children the component renders, if it doesn't render all of them (e.g. columns only render the children of their columns),
+  // `data` is the data of the node (for layout components the data around it)
+  shownChildren?: (node: SchemaNode, data?: FieldData | FormData) => SchemaNode[];
 };
 
 export type FormComponents = { [key: string]: FormFieldType };

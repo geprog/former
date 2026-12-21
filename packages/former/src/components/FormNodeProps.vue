@@ -59,17 +59,29 @@ const selectedNodePath = computed(() => (selectedNode.value
   ? getNodePath(schema.value, selectedNode.value._id) ?? []
   : []));
 
-// the props form sees which node it edits, e.g. for validations or fields referring to the rest of the schema
-provide('editedNode', computed<EditedNode | undefined>(() => (selectedNode.value
-  ? {
-      node: selectedNode.value,
-      path: selectedNodePath.value,
-      schema: schema.value,
-      // the node may come from a read-only view of the schema (see `useEditedNode`)
-      select: (node: SchemaNode) => {
-        selectedNode.value = toRaw(node) as InternalSchemaNode;
-      },
+// the props form sees which node it edits, e.g. for validations or fields referring to the rest of the schema,
+// it stays the same object while a node is selected, so that only what reads its changed parts (e.g. the props
+// of the node, which change on every keystroke) is updated, not every validation of the props form
+const editedNode: EditedNode = {
+  get node() {
+    return selectedNode.value!;
+  },
+  get path() {
+    return selectedNodePath.value;
+  },
+  get schema() {
+    return schema.value;
+  },
+  // the node may come from a read-only view of the schema (see `useEditedNode`), only nodes of the schema can be selected
+  select: (node: SchemaNode) => {
+    const raw = toRaw(node) as InternalSchemaNode;
+    if (getNodePath(schema.value, raw._id)) {
+      selectedNode.value = raw;
     }
+  },
+};
+provide('editedNode', computed<EditedNode | undefined>(() => (selectedNode.value
+  ? editedNode
   : undefined)));
 
 const selectedNodeType = computed(() => (selectedNode.value ? components.value[selectedNode.value.type] : undefined));

@@ -20,10 +20,10 @@ export function useHasContent(
   const showIf = inject('showIf', false);
   const components = inject('components', false);
 
-  function shownChildren(node: SchemaNode): SchemaNode[] | undefined {
+  function shownChildren(node: SchemaNode, nodeData: FieldData | FormData): SchemaNode[] | undefined {
     const shownChildrenOfComponent = components?.value[node.type]?.shownChildren;
     if (shownChildrenOfComponent) {
-      return shownChildrenOfComponent(node);
+      return shownChildrenOfComponent(node, nodeData);
     }
     return node.children
       ? nodeChildren(node)
@@ -38,11 +38,11 @@ export function useHasContent(
       if (showIf && !showIf(node, scopes)) {
         return false;
       }
-      const children = shownChildren(node);
-      const childrenScopes = dataScopesOfChildren(node, data, scopes, components?.value ?? {});
+      const childrenScopes = () => dataScopesOfChildren(node, data, scopes, components?.value ?? {});
       if (!node.name) {
+        const children = shownChildren(node, fields);
         return children
-          ? hasContent(children, fields, childrenScopes)
+          ? hasContent(children, fields, childrenScopes())
           : true;
       }
       const value = fields[node.name];
@@ -52,7 +52,11 @@ export function useHasContent(
         return Array.isArray(value) && value.length > 0;
       }
       // e.g. a group can show images without data
-      return hasValue(value) || hasContent(children ?? [], value, childrenScopes);
+      if (hasValue(value)) {
+        return true;
+      }
+      const children = shownChildren(node, value);
+      return !!children && hasContent(children, value, childrenScopes());
     });
   }
 
