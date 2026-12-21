@@ -14,6 +14,8 @@ sum(map($rows, f($rows_item) = $rows_item.width * $rows_item.height))
 pnpm add @former-ui/formula mathjs vue-i18n
 ```
 
+`vue-i18n` (like `vue` and `@former-ui/former`) is only needed for the Vue integration in `@former-ui/formula/vue`, the engine in `@former-ui/formula` works without them.
+
 Its components are styled with [Tailwind CSS](https://tailwindcss.com). Tailwind does not scan `node_modules`, so add the package as a source to your CSS file:
 
 ```css

@@ -1,6 +1,6 @@
 import type { FieldData } from '@former-ui/former';
 import type { PropType } from 'vue';
-import { computed, defineComponent, h, ref, watch } from 'vue';
+import { computed, defineComponent, h, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormula } from './index';
 
@@ -42,7 +42,8 @@ export const FormulaCalculation = defineComponent({
       ? value.value
       : undefined));
 
-    // calculations depending on each other in a loop would update each other forever
+    // calculations depending on each other in a loop would update each other forever, so they stop updating until
+    // there is a pause, after which a change (e.g. of a formula resolving the loop) updates them again
     const looping = ref(false);
     let updatesInARow = 0;
     let pause: ReturnType<typeof setTimeout> | undefined;
@@ -50,7 +51,7 @@ export const FormulaCalculation = defineComponent({
       stored,
       () => props.mode,
     ], ([result, mode]) => {
-      if (mode === 'read' || looping.value || result === props.modelValue || (result === undefined && props.modelValue == null)) {
+      if (mode === 'read' || result === props.modelValue || (result === undefined && props.modelValue == null)) {
         return;
       }
       updatesInARow++;
@@ -60,8 +61,10 @@ export const FormulaCalculation = defineComponent({
         looping.value = true;
         return;
       }
+      looping.value = false;
       emit('update:modelValue', result);
     }, { immediate: true });
+    onBeforeUnmount(() => clearTimeout(pause));
 
     return () => h('div', { 'id': props.id, 'class': 'flex w-full flex-col gap-1', 'data-formula-calculation': '' }, [
       props.label

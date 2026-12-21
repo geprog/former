@@ -1,9 +1,9 @@
 import type { FormComponents, FormData, FormulaPropsMap, SchemaNode, StandardSchemaV1 } from '@former-ui/former';
 import type { PropType } from 'vue';
-import { FormDataProvider, Former, FormRenderer } from '@former-ui/former';
+import { FormContent, FormDataProvider, Former, FormNodeProps, FormRenderer } from '@former-ui/former';
 import { flushPromises, mount } from '@vue/test-utils';
 import { all, create } from 'mathjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, markRaw, nextTick, ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 import { createFormulaEngine } from '../engine';
@@ -691,5 +691,235 @@ describe('calculation', () => {
     await new Promise(resolve => setTimeout(resolve, 10));
     expect(wrapper.find('[role="alert"]').text()).toBe('The calculation depends on itself, e.g. through another calculation');
     wrapper.unmount();
+  });
+});
+
+describe('formulas in the builder', () => {
+  const Input = defineComponent({
+    props: {
+      label: String,
+      max: Number,
+      modelValue: null,
+      error: String,
+      mode: String,
+      id: String,
+    },
+    emits: ['update:modelValue'],
+    setup(props, { emit }) {
+      return () => h('input', {
+        'data-label': props.label,
+        'data-max': props.max ?? '',
+        'value': props.modelValue ?? '',
+        'onInput': (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).value),
+      });
+    },
+  });
+
+  const EditableFormula = defineComponent({
+    props: { modelValue: String },
+    emits: ['update:modelValue'],
+    setup: (props, { emit }) => () => h('textarea', {
+      value: props.modelValue,
+      onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
+    }),
+  });
+
+  // fails without value, e.g. a required `min`
+  const required: StandardSchemaV1 = {
+    '~standard': {
+      version: 1,
+      vendor: 'test',
+      validate: value => (value === undefined || value === null || value === ''
+        ? {
+            issues: [
+              { message: 'required' },
+            ],
+          }
+        : { value }),
+    },
+  };
+
+  const builderComponents: FormComponents = {
+    text: {
+      label: 'Text',
+      component: markRaw(Input),
+      propsSchema: [
+        { type: 'text', name: '$name' },
+      ],
+    },
+    required: {
+      label: 'Required',
+      component: markRaw(Input),
+      internal: true,
+      validation: () => required,
+      propsSchema: [
+        { type: 'text', name: '$name' },
+      ],
+    },
+    number: {
+      label: 'Number',
+      component: markRaw(Input),
+      propsSchema: [
+        { type: 'text', name: '$name' },
+        { type: 'required', name: 'max' },
+        { type: 'text', name: 'label' },
+      ],
+    },
+    repeater: {
+      label: 'Repeater',
+      component: markRaw(defineComponent({
+        setup: () => () => h('div'),
+      })),
+      isList: true,
+      propsSchema: [
+        { type: 'text', name: '$name' },
+      ],
+    },
+  };
+
+  function mountBuilder(initial: SchemaNode[]) {
+    const schema = ref(initial);
+    const schemaValid = ref<boolean>();
+    const propsValid = ref<boolean>();
+    const Host = defineComponent({
+      setup() {
+        const formComponents = useFormulaProps(builderComponents, formulaProps, {
+          engine,
+          editor: { component: EditableFormula },
+          calculation: true,
+        });
+        return () => h(Former, {
+          'schema': schema.value,
+          'onUpdate:schema': (value: SchemaNode[]) => schema.value = value,
+          'components': formComponents.value,
+          'mode': 'build',
+          'onSchemaValid': (valid: boolean) => schemaValid.value = valid,
+        }, () => [
+          h('div', { 'data-content': '' }, h(FormContent)),
+          h('div', { 'data-props': '' }, h(FormNodeProps, {
+            onValid: (valid: boolean) => propsValid.value = valid,
+          })),
+        ]);
+      },
+    });
+    const wrapper = mount(Host, {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: 'en',
+            messages: { en },
+          }),
+        ],
+      },
+    });
+    const content = () => wrapper.find('[data-content]');
+    const propsForm = () => wrapper.find('[data-props]');
+    const select = async (index: number) => {
+      await content().findAll(':scope > div > [data-node]')[index]!.trigger('click');
+      await flushPromises();
+    };
+    return {
+      wrapper,
+      schema,
+      schemaValid,
+      propsValid,
+      content,
+      propsForm,
+      select,
+    };
+  }
+
+  it('follows the variables of the schema when it is changed by the props form', async () => {
+    const { schema, content, propsForm, select } = mountBuilder([
+      { type: 'repeater', name: 'items' },
+      {
+        type: 'number',
+        name: 'value',
+        props: { label: 'Value', maxFormula: 'count($rows)' },
+      },
+    ]);
+    await flushPromises();
+    const max = () => content().find('[data-label="Value"]').attributes('data-max');
+    expect(max()).toBe('');
+
+    await select(0);
+    await propsForm().find('input').setValue('rows');
+    await flushPromises();
+    expect(schema.value[0]!.name).toBe('rows');
+    // a list without data
+    expect(max()).toBe('0');
+
+    await select(1);
+    await propsForm().find('textarea').setValue('count($rows) + 1');
+    await flushPromises();
+    expect(max()).toBe('1');
+  });
+
+  it('derives the variables of the schema once per change, not for every formula', async () => {
+    const counts: number[] = [];
+    for (const count of [10, 40]) {
+      const { wrapper, propsForm, select } = mountBuilder(Array.from({ length: count }, (_, index) => ({
+        type: 'text',
+        name: `field${index}`,
+        props: { showIf: '$field0 != "x"' },
+      })));
+      await flushPromises();
+      await select(0);
+      const schemaVariables = vi.spyOn(engine, 'schemaVariables');
+      await propsForm().find('input').setValue('renamed');
+      await flushPromises();
+      const calls = schemaVariables.mock.calls.length;
+      schemaVariables.mockRestore();
+      wrapper.unmount();
+      counts.push(calls);
+    }
+    // the same for any number of formulas
+    expect(counts).toEqual([1, 1]);
+  });
+
+  it('validates only the field of a prop or the one of its formula, whichever is set', async () => {
+    const { schemaValid, propsValid, propsForm, select } = mountBuilder([
+      {
+        type: 'number',
+        name: 'value',
+        props: { label: 'Value', maxFormula: '1' },
+      },
+    ]);
+    await flushPromises();
+    await select(0);
+    expect(propsForm().find('[data-formula-switch]').attributes('data-formula-switch')).toBe('formula');
+    expect(propsValid.value).toBe(true);
+    expect(schemaValid.value).toBe(true);
+
+    // a required prop without value and formula
+    await propsForm().find('textarea').setValue('');
+    await flushPromises();
+    expect(schemaValid.value).toBe(false);
+  });
+
+  it('updates calculations again once their loop is resolved in the props form', async () => {
+    const { schema, content, propsForm, select } = mountBuilder([
+      {
+        type: 'calculation',
+        name: 'a',
+        props: { formula: '$b + 1' },
+      },
+      {
+        type: 'calculation',
+        name: 'b',
+        props: { formula: '$a + 1' },
+      },
+    ]);
+    await flushPromises();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(content().findAll('[role="alert"]').length).toBeGreaterThan(0);
+
+    await select(1);
+    await propsForm().find('textarea').setValue('1');
+    await flushPromises();
+    expect(schema.value[1]!.props?.formula).toBe('1');
+    expect(content().findAll('[role="alert"]')).toHaveLength(0);
+    expect(content().findAll('output').map(output => output.text())).toEqual(['2', '1']);
   });
 });

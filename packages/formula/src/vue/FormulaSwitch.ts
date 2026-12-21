@@ -1,10 +1,25 @@
-import type { FormData } from '@former-ui/former';
+import type { FieldData, FormData, SchemaNode } from '@former-ui/former';
 import type { PropType } from 'vue';
 import { FormRenderer } from '@former-ui/former';
 import { defineComponent, h, ref, watch } from 'vue';
 
 function isSet(value: unknown): boolean {
   return value !== undefined && value !== null && value !== '';
+}
+
+/**
+ * The children of a switch (see `FormulaSwitch`) whose field is shown for the props `data`: the field of the formula
+ * if it is set, otherwise the one of the fixed value, so that only one of them is validated.
+ */
+export function shownChildrenOfSwitch(node: SchemaNode, data?: FieldData | FormData): SchemaNode[] {
+  const fields = (data !== null && typeof data === 'object' && !Array.isArray(data)
+    ? data
+    : {}) as Record<string, unknown>;
+  const children = (node.children ?? {}) as Record<string, SchemaNode[] | undefined>;
+  const formulaProp = node.props?.formulaProp;
+  return (typeof formulaProp === 'string' && isSet(fields[formulaProp])
+    ? children.formula
+    : children.value) ?? [];
 }
 
 /**

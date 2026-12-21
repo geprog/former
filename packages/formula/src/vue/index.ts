@@ -14,12 +14,12 @@ import type { FormulaEngine } from '../engine';
 import type { Translate } from '../messages';
 import type { Diagnostic, EvaluationResult, ExpectedType, FormulaContext, FormulaSource, FormulaVariable } from '../types';
 import { useEditedNode, useFormNode } from '@former-ui/former';
-import { computed, defineComponent, h, inject, markRaw, provide, toRaw, toValue } from 'vue';
+import { computed, defineComponent, h, inject, markRaw, provide, reactive, toRaw, toValue } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { diagnosticMessage, reservedNameMessage, translateToEnglish } from '../messages';
 import { listsAround, variableNameOfNode } from '../variables';
 import { FormulaCalculation } from './FormulaCalculation';
-import { FormulaSwitch } from './FormulaSwitch';
+import { FormulaSwitch, shownChildrenOfSwitch } from './FormulaSwitch';
 
 export { FormulaCalculation, FormulaSwitch };
 
@@ -27,8 +27,8 @@ const ENGINE_KEY: InjectionKey<FormulaEngine> = Symbol('formulaEngine');
 const SOURCES_KEY: InjectionKey<ComputedRef<FormulaSource[]>> = Symbol('formulaSources');
 const COMPONENTS_KEY: InjectionKey<ComputedRef<FormComponents>> = Symbol('formulaComponents');
 
-// the variables of the schemas of forms by their components, which are derived once per schema
-const variablesOfSchemas = new WeakMap<object, WeakMap<object, FormulaVariable[]>>();
+// the variables of the schemas of forms by their components, which are derived once per schema and follow its changes
+const variablesOfSchemas = new WeakMap<object, WeakMap<object, ComputedRef<FormulaVariable[]>>>();
 
 /**
  * The variables of the fields of a form, so that e.g. its lists without data evaluate to `[]`,
@@ -39,14 +39,16 @@ export function formVariables(engine: FormulaEngine, schema: ReadonlyArray<unkno
     return undefined;
   }
   const rawSchema = toRaw(schema) as SchemaNode[];
-  const bySchema = variablesOfSchemas.get(components) ?? new WeakMap<object, FormulaVariable[]>();
+  const bySchema = variablesOfSchemas.get(components) ?? new WeakMap<object, ComputedRef<FormulaVariable[]>>();
   variablesOfSchemas.set(components, bySchema);
   let variables = bySchema.get(rawSchema);
   if (!variables) {
-    variables = engine.schemaVariables(rawSchema, components);
+    // derived from the reactive schema, so that they follow changes made in place (e.g. by the props form of the builder)
+    const reactiveSchema = reactive(rawSchema) as SchemaNode[];
+    variables = computed(() => engine.schemaVariables(reactiveSchema, components));
     bySchema.set(rawSchema, variables);
   }
-  return variables;
+  return variables.value;
 }
 
 /** Provides the engine to the formulas of the components below, e.g. of a form. */
@@ -255,7 +257,7 @@ export function formulaContextOf(
   return {
     variables: [
       ...(edited
-        ? engine.schemaVariables(edited.schema, components)
+        ? formVariables(engine, edited.schema, components) ?? []
         : []),
       ...engine.sourceVariables(sources),
     ],
@@ -502,6 +504,8 @@ export function withFormulaProps(components: FormComponents, formulaProps: Formu
     component: markRaw(options.switch?.component ?? FormulaSwitch),
     propsSchema: [],
     internal: true,
+    // only the field which holds the value is validated, a required prop is invalid without value and formula
+    shownChildren: shownChildrenOfSwitch,
   };
   return result;
 

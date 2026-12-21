@@ -52,6 +52,9 @@
     },
     "vue": {
       "optional": true
+    },
+    "vue-i18n": {
+      "optional": true
     }
   },
   "devDependencies": {
