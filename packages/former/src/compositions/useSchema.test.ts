@@ -174,6 +174,7 @@ describe('useSchema', () => {
         ],
         schema: components.text.propsSchema,
         editedNode: {
+          id: 'n1',
           node,
           path: [],
           schema: [node],

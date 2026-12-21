@@ -41,6 +41,8 @@ export type DataScope = {
 
 // the node of the schema whose props are edited in the props form of the builder
 export type EditedNode = {
+  // identifies the node while it is edited, as each change of its props replaces the object of the node
+  id: string;
   node: SchemaNode;
   // the parents of the node from the top of the schema down to it (see `getNodePath`)
   path: SchemaNode[];

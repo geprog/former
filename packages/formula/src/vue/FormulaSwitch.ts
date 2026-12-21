@@ -1,6 +1,6 @@
 import type { FieldData, FormData, SchemaNode } from '@former-ui/former';
 import type { PropType } from 'vue';
-import { FormRenderer } from '@former-ui/former';
+import { FormRenderer, useEditedNode } from '@former-ui/former';
 import { defineComponent, h, ref, watch } from 'vue';
 
 function isSet(value: unknown): boolean {
@@ -45,7 +45,13 @@ export const FormulaSwitch = defineComponent({
     const data = () => (props.modelValue ?? {}) as Record<string, unknown>;
     const isFormula = ref(isSet(data()[props.formulaProp]));
 
-    // follows the data, e.g. when another node is selected, while a cleared field keeps its mode
+    // the props form keeps its fields for another node of the same type, whose prop may be set the other way or not at all
+    const editedNode = useEditedNode();
+    watch(() => editedNode.value?.id, () => {
+      isFormula.value = isSet(data()[props.formulaProp]);
+    });
+
+    // follows the data, e.g. when it is changed from outside, while a cleared field keeps its mode
     watch(() => [data()[props.formulaProp], data()[props.prop]], ([formula, value]) => {
       if (isSet(formula)) {
         isFormula.value = true;

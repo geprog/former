@@ -269,6 +269,7 @@ describe('withFormulaProps', () => {
         { data: node.props, path: [] },
       ],
       editedNode: {
+        id: 'node',
         node,
         path: [],
         schema: [node],
@@ -896,6 +897,37 @@ describe('formulas in the builder', () => {
     await propsForm().find('textarea').setValue('');
     await flushPromises();
     expect(schemaValid.value).toBe(false);
+  });
+
+  it('shows the field of a prop the way it is set for each selected node of the same type', async () => {
+    const { propsForm, select } = mountBuilder([
+      {
+        type: 'number',
+        name: 'first',
+        props: { label: 'First', maxFormula: '1' },
+      },
+      {
+        type: 'number',
+        name: 'second',
+        props: { label: 'Second' },
+      },
+    ]);
+    await flushPromises();
+    const mode = () => propsForm().find('[data-formula-switch]').attributes('data-formula-switch');
+    await select(0);
+    expect(mode()).toBe('formula');
+
+    // neither a value nor a formula
+    await select(1);
+    expect(mode()).toBe('value');
+
+    // switching keeps the mode, although the prop has no value yet and the change replaces the node
+    await propsForm().find('[data-formula-switch-toggle]').trigger('click');
+    await flushPromises();
+    expect(mode()).toBe('formula');
+
+    await select(0);
+    expect(mode()).toBe('formula');
   });
 
   it('updates calculations again once their loop is resolved in the props form', async () => {

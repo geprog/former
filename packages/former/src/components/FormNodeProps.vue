@@ -63,6 +63,9 @@ const selectedNodePath = computed(() => (selectedNode.value
 // it stays the same object while a node is selected, so that only what reads its changed parts (e.g. the props
 // of the node, which change on every keystroke) is updated, not every validation of the props form
 const editedNode: EditedNode = {
+  get id() {
+    return selectedNode.value!._id;
+  },
   get node() {
     return selectedNode.value!;
   },
