@@ -74,6 +74,55 @@ describe('analyze', () => {
     ]);
   });
 
+  it('reports brackets which aren\'t closed at their position instead of where mathjs gave up', () => {
+    expect(codes('max(1, (2 + 3)')).toEqual([
+      ['unclosed-bracket', '('],
+    ]);
+    expect(analyze('max(1, (2 + 3)').diagnostics[0]).toMatchObject({
+      from: 3,
+      params: { bracket: '(', expected: ')' },
+    });
+    expect(codes('[1, 2')).toEqual([
+      ['unclosed-bracket', '['],
+    ]);
+  });
+
+  it('reports brackets which close no bracket', () => {
+    expect(analyze('max(1, 2))').diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'unopened-bracket',
+        from: 9,
+        params: { bracket: ')' },
+      }),
+    ]);
+  });
+
+  it('reports brackets which close one of another kind', () => {
+    expect(analyze('max(1, 2]').diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'mismatched-bracket',
+        from: 8,
+        params: { bracket: ']', opening: '(', expected: ')' },
+      }),
+    ]);
+  });
+
+  it('reports every wrong bracket in the order of the formula', () => {
+    expect(analyze('(1 + 2)) + (3').diagnostics.map(({ code, from }) => [code, from])).toEqual([
+      ['unopened-bracket', 7],
+      ['unclosed-bracket', 11],
+    ]);
+  });
+
+  it('ignores brackets in texts and comments', () => {
+    expect(codes('equalText($text, "(") +').map(([code]) => code)).toEqual(['syntax']);
+    expect(codes('1 + # (\n').map(([code]) => code)).toEqual(['syntax']);
+  });
+
+  it('reports the syntax error of mathjs if the brackets are balanced', () => {
+    expect(codes('max(1 2)').map(([code]) => code)).toEqual(['syntax']);
+  });
+
   it('reports more than one statement', () => {
     expect(codes('1; $nope')).toEqual([
       ['statements', '1; $nope'],

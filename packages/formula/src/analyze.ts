@@ -96,6 +96,45 @@ function isCompatible(inferred: FormulaValueType, expected: string): boolean {
     || (inferred === 'date' && expected === 'string');
 }
 
+const CLOSING: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+
+/** The brackets of a formula which aren't closed, close no bracket or close one of another kind. */
+function bracketErrors(tokens: Token[]): { code: DiagnosticCode; token: Token; params: Diagnostic['params'] }[] {
+  const errors: { code: DiagnosticCode; token: Token; params: Diagnostic['params'] }[] = [];
+  const open: Token[] = [];
+  for (const token of tokens) {
+    if (token.type !== 'bracket') {
+      continue;
+    }
+    const expected = CLOSING[token.text];
+    if (expected) {
+      open.push(token);
+      continue;
+    }
+    const opening = open.pop();
+    if (!opening) {
+      errors.push({
+        code: 'unopened-bracket',
+        token,
+        params: { bracket: token.text },
+      });
+    }
+    else if (CLOSING[opening.text] !== token.text) {
+      errors.push({
+        code: 'mismatched-bracket',
+        token,
+        params: { bracket: token.text, opening: opening.text, expected: CLOSING[opening.text] },
+      });
+    }
+  }
+  open.forEach(token => errors.push({
+    code: 'unclosed-bracket',
+    token,
+    params: { bracket: token.text, expected: CLOSING[token.text] },
+  }));
+  return errors.sort((a, b) => a.token.from - b.token.from);
+}
+
 export function analyzeFormula(engine: FormulaEngine, formula: string, context: FormulaContext, sources: ReadonlyArray<FormulaSource>): Analysis {
   const { math, prefix, itemSuffix } = engine;
   const tokens = tokenize(formula);
@@ -147,11 +186,18 @@ export function analyzeFormula(engine: FormulaEngine, formula: string, context: 
     ast = compiled.ast;
   }
   else if (compiled.error.code === 'syntax') {
-    const char = (compiled.error.cause as { char?: unknown } | undefined)?.char;
-    const from = typeof char === 'number'
-      ? Math.min(Math.max(char - 1, 0), Math.max(formula.length - 1, 0))
-      : wholeRange.from;
-    add('syntax', 'error', { from, to: from + 1 }, { message: compiled.error.message });
+    // mathjs only tells where it gave up (e.g. at the end for a missing `)`), so wrong brackets are located by their tokens
+    const brackets = bracketErrors(tokens);
+    if (brackets.length) {
+      brackets.forEach(({ code, token, params }) => add(code, 'error', token, params));
+    }
+    else {
+      const char = (compiled.error.cause as { char?: unknown } | undefined)?.char;
+      const from = typeof char === 'number'
+        ? Math.min(Math.max(char - 1, 0), Math.max(formula.length - 1, 0))
+        : wholeRange.from;
+      add('syntax', 'error', { from, to: from + 1 }, { message: compiled.error.message });
+    }
   }
   else if (compiled.error.code === 'statements') {
     add('statements', 'error', wholeRange, {});

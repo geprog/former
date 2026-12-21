@@ -27,6 +27,16 @@ export function diagnosticMessage({ code, params }: Diagnostic, { prefix }: Form
       return translate('formula_syntax', { message: params.message });
     case 'statements':
       return translate('formula_statements');
+    case 'unclosed-bracket':
+      return translate('formula_unclosed_bracket', { bracket: params.bracket, expected: params.expected });
+    case 'unopened-bracket':
+      return translate('formula_unopened_bracket', { bracket: params.bracket });
+    case 'mismatched-bracket':
+      return translate('formula_mismatched_bracket', {
+        bracket: params.bracket,
+        opening: params.opening,
+        expected: params.expected,
+      });
     case 'unknown-variable':
       return params.prefix
         ? translate('formula_missing_prefix', { name, prefix })

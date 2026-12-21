@@ -125,6 +125,9 @@ export type EvaluateOptions = {
 export type DiagnosticCode
   = | 'syntax'
     | 'statements'
+    | 'unclosed-bracket'
+    | 'unopened-bracket'
+    | 'mismatched-bracket'
     | 'unknown-variable'
     | 'unknown-function'
     | 'disabled-function'

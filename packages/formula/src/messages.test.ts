@@ -24,6 +24,21 @@ describe('diagnosticMessage', () => {
     ],
     ['statements', {}, 'A formula has to be a single expression, e.g. without semicolons'],
     [
+      'unclosed-bracket',
+      { bracket: '(', expected: ')' },
+      '"(" is not closed, ")" is missing',
+    ],
+    [
+      'unopened-bracket',
+      { bracket: ')' },
+      '")" closes no bracket',
+    ],
+    [
+      'mismatched-bracket',
+      { bracket: ']', opening: '(', expected: ')' },
+      '"]" can\'t close "(", ")" is expected',
+    ],
+    [
       'unknown-variable',
       { name: 'group.nope' },
       'Unknown variable "$group.nope"',
