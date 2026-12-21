@@ -139,8 +139,9 @@
 <script setup lang="ts">
 import type { VirtualElement } from '@floating-ui/dom';
 import type { SchemaNode } from '@former-ui/former';
-import type { Completion, CompletionKind, ExpectedType, FormulaVariable, HoverInfo, SignatureHelp } from '@former-ui/formula';
+import type { Analysis, Completion, CompletionKind, ExpectedType, FormulaVariable, HoverInfo, SignatureHelp } from '@former-ui/formula';
 import type { Editor } from '@tiptap/core';
+import { nodeChildren } from '@former-ui/former';
 import { canFormatFormula, complete, diagnosticMessage, formatFormula, hover, signatureHelp, variableAt } from '@former-ui/formula';
 import { useFormulaEditorContext } from '@former-ui/formula/vue';
 import { Extension } from '@tiptap/core';
@@ -151,7 +152,7 @@ import { Placeholder, UndoRedo } from '@tiptap/extensions';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
-import { computed, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, toRaw, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { FormulaDecorations, formulaDecorationsKey, REFRESH_DECORATIONS, TOKEN_CLASSES } from './decorations';
 import { anchor, useFloating } from './floating';
@@ -197,7 +198,22 @@ const { engine, sources, context, editedNode } = useFormulaEditorContext(() => p
 const baseId = props.id ?? `formula-${useId()}`;
 const labelId = computed(() => `${props.id ?? baseId}-label`);
 const text = ref(props.modelValue ?? '');
-const analysis = computed(() => engine.analyze(text.value, context.value, { sources: sources.value }));
+// the last analysis, which the decorations of a change and `analysis` share, as both analyze the same text
+let lastAnalysis: { text: string; context: unknown; sources: unknown; result: Analysis } | undefined;
+function analyzeText(value: string): Analysis {
+  const currentContext = context.value;
+  const currentSources = sources.value;
+  if (lastAnalysis?.text !== value || lastAnalysis.context !== currentContext || lastAnalysis.sources !== currentSources) {
+    lastAnalysis = {
+      text: value,
+      context: currentContext,
+      sources: currentSources,
+      result: engine.analyze(value, currentContext, { sources: currentSources }),
+    };
+  }
+  return lastAnalysis.result;
+}
+const analysis = computed(() => analyzeText(text.value));
 
 const completion = shallowRef<Completion>();
 const selected = ref(0);
@@ -214,8 +230,11 @@ const tooltipAnchor = shallowRef<VirtualElement>();
 const tooltipStyle = useFloating(tooltipAnchor, useTemplateRef('tooltipPopup'), 16);
 // accepting a completion changes the text, which mustn't open the completion for the inserted text again
 let skipCompletion = false;
-// the texts emitted as model value, which haven't come back as model value yet
+// the texts emitted as model value, which haven't come back as model value yet, until the current task is done,
+// as the echoes come back right away, while e.g. a parent without `v-model` never echoes them
 const emitted: string[] = [];
+let forgetEmitted: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => clearTimeout(forgetEmitted));
 
 /** The parts of the syntax of a function, e.g. `max(a, b)`, with the argument at `argument` marked as active. */
 function syntaxParts(syntax: string, argument: number): { text: string; active: boolean }[] {
@@ -402,7 +421,7 @@ const editor = useEditor({
     }),
     // analyzes the text of the transaction, `text` is only updated after it
     FormulaDecorations.configure({
-      analyze: value => engine.analyze(value, context.value, { sources: sources.value }),
+      analyze: analyzeText,
     }),
     CompletionKeys,
   ],
@@ -446,6 +465,8 @@ const editor = useEditor({
     text.value = docToText(instance.state.doc);
     formatRefused.value = false;
     emitted.push(text.value);
+    clearTimeout(forgetEmitted);
+    forgetEmitted = setTimeout(() => emitted.splice(0));
     emit('update:modelValue', text.value === ''
       ? undefined
       : text.value);
@@ -469,8 +490,8 @@ const editor = useEditor({
   },
 });
 
-// the decorations are computed by the plugin from `analysis`, which also changes with the variables of the context
-watch(analysis, () => {
+// the plugin decorates the text of each change itself, but the variables of the context change the decorations too
+watch([context, sources], () => {
   const instance = editor.value;
   if (instance && !instance.isDestroyed) {
     instance.view.dispatch(instance.state.tr.setMeta(formulaDecorationsKey, REFRESH_DECORATIONS));
@@ -517,16 +538,27 @@ const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform
 // whether the variable under the mouse can be opened with the pressed Ctrl (or Cmd) key
 const linkable = ref(false);
 
+/** Whether the node is part of the schema (e.g. not of another form, whose variables a source provides). */
+function isNodeOfSchema(nodes: ReadonlyArray<unknown>, node: unknown): boolean {
+  return nodes.some(child => toRaw(child) === node || isNodeOfSchema(nodeChildren(child as SchemaNode), node));
+}
+
+/** Whether the field of the variable can be selected in the builder. */
+function canSelect(variable: FormulaVariable): boolean {
+  const edited = editedNode.value;
+  return !!(variable.node && edited?.select && isNodeOfSchema(edited.schema, toRaw(variable.node)));
+}
+
 function canOpen(variable: FormulaVariable): boolean {
-  return !!props.onOpenVariable || !!(variable.node && editedNode.value?.select) || !!variable.href;
+  return !!props.onOpenVariable || canSelect(variable) || !!variable.href;
 }
 
 function openVariable(variable: FormulaVariable) {
   if (props.onOpenVariable) {
     props.onOpenVariable(variable);
   }
-  else if (variable.node && editedNode.value?.select) {
-    editedNode.value.select(variable.node as SchemaNode);
+  else if (canSelect(variable)) {
+    editedNode.value!.select!(variable.node as SchemaNode);
   }
   else if (variable.href) {
     window.open(variable.href, '_blank', 'noopener');

@@ -1,10 +1,12 @@
-import { createFormulaEngine, valueSource } from '@former-ui/formula';
+import type { FormComponents, SchemaNode } from '@former-ui/former';
+import { FormContent, Former, FormNodeProps } from '@former-ui/former';
+import { createFormulaEngine, schemaSource, valueSource } from '@former-ui/formula';
 import formulaEn from '@former-ui/formula/en.json';
-import { provideFormulaEngine, provideFormulaSources } from '@former-ui/formula/vue';
+import { provideFormulaEngine, provideFormulaSources, useFormulaProps } from '@former-ui/formula/vue';
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { all, create } from 'mathjs';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick, ref } from 'vue';
+import { defineComponent, h, markRaw, nextTick, ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 import FormulaEditor from './FormulaEditor.vue';
 
@@ -151,9 +153,53 @@ describe('formulaEditor model value', () => {
     expect(editor().getText()).toBe('c');
     wrapper.unmount();
   });
+
+  it('replaces the text with a value from outside equal to an emitted text the parent didn\'t echo', async () => {
+    const value = ref<string | undefined>('');
+    const editorRef = ref<InstanceType<typeof FormulaEditor>>();
+    // without `v-model`, so the emitted texts never come back
+    const Host = defineComponent({
+      setup() {
+        provideFormulaEngine(engine);
+        return () => h(FormulaEditor, { ref: editorRef, modelValue: value.value });
+      },
+    });
+    const wrapper = mount(Host, {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: 'en',
+            messages: { en: formulaEn },
+          }),
+        ],
+      },
+    });
+    await flushPromises();
+    const editor = editorRef.value!.editor!;
+    editor.commands.insertContent('a');
+    editor.commands.clearContent(true);
+    await new Promise(resolve => setTimeout(resolve));
+
+    value.value = 'a';
+    await nextTick();
+    expect(editor.getText()).toBe('a');
+    wrapper.unmount();
+  });
 });
 
 describe('formulaEditor decorations', () => {
+  it('analyzes the text of a change once', async () => {
+    const { wrapper, editor } = mountEditor('1 + 2');
+    await flushPromises();
+    const analyze = vi.spyOn(engine, 'analyze');
+    editor().commands.insertContentAt(1, '0');
+    await flushPromises();
+    expect(analyze).toHaveBeenCalledTimes(1);
+    analyze.mockRestore();
+    wrapper.unmount();
+  });
+
   it('decorates the text of the change itself, not the one before', async () => {
     const { wrapper, editor } = mountEditor('1 + ');
     await flushPromises();
@@ -322,6 +368,120 @@ describe('formulaEditor go to definition', () => {
     await wrapper.find('[data-formula-editor] > div.relative').trigger('mousedown', { metaKey: true });
     expect(open).toHaveBeenCalledWith('https://example.com/docs', '_blank', 'noopener');
     open.mockRestore();
+    wrapper.unmount();
+  });
+});
+
+describe('formulaEditor go to definition in the builder', () => {
+  const TextField = defineComponent({
+    props: { label: String, modelValue: null },
+    emits: ['update:modelValue'],
+    setup(props, { emit }) {
+      return () => h('input', {
+        'data-label': props.label,
+        'value': props.modelValue ?? '',
+        'onInput': (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).value),
+      });
+    },
+  });
+
+  const components: FormComponents = {
+    text: {
+      label: 'Text',
+      component: markRaw(TextField),
+      propsSchema: [
+        { type: 'text', name: '$name' },
+        { type: 'text', name: 'label' },
+      ],
+    },
+  };
+
+  function mountBuilder(schema: SchemaNode[], otherSchema: SchemaNode[]) {
+    const editorRef = ref<InstanceType<typeof FormulaEditor>>();
+    // the editor of the show if formula in the props form
+    const Editor = markRaw(defineComponent({
+      props: { modelValue: String },
+      emits: ['update:modelValue'],
+      setup: (props, { emit, attrs }) => () => h(FormulaEditor, {
+        ...attrs,
+        'ref': editorRef,
+        'modelValue': props.modelValue,
+        'onUpdate:modelValue': (value: string | undefined) => emit('update:modelValue', value),
+      }),
+    }));
+    const Host = defineComponent({
+      setup() {
+        const formComponents = useFormulaProps(components, {}, {
+          engine,
+          sources: [
+            schemaSource({
+              id: 'other',
+              namespace: 'other',
+              schema: otherSchema,
+              data: {},
+              components,
+            }),
+          ],
+          editor: { component: Editor },
+        });
+        return () => h(Former, {
+          schema,
+          components: formComponents.value,
+          mode: 'build',
+        }, () => [
+          h('div', { 'data-content': '' }, h(FormContent)),
+          h('div', { 'data-props': '' }, h(FormNodeProps)),
+        ]);
+      },
+    });
+    const wrapper = mount(Host, {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: 'en',
+            messages: { en: formulaEn },
+          }),
+        ],
+      },
+      attachTo: document.body,
+    });
+    const ctrlClick = async (pos: number) => {
+      editorRef.value!.editor!.view.posAtCoords = () => ({ pos, inside: -1 });
+      await wrapper.find('[data-props] [data-formula-editor] > div.relative').trigger('mousedown', { ctrlKey: true });
+      await flushPromises();
+    };
+    return { wrapper, ctrlClick };
+  }
+
+  it('selects the field of a variable of the form, but not the one of another form', async () => {
+    const { wrapper, ctrlClick } = mountBuilder([
+      {
+        type: 'text',
+        name: 'first',
+        props: { showIf: '$second == "x"' },
+      },
+      {
+        type: 'text',
+        name: 'second',
+        props: { showIf: '$other.field == "x"' },
+      },
+    ], [
+      { type: 'text', name: 'field' },
+    ]);
+    await flushPromises();
+    const selected = () => wrapper.find('[data-props] .font-bold').text();
+    await wrapper.find('[data-content] [data-node]').trigger('click');
+    await flushPromises();
+    expect(selected()).toBe('first');
+
+    // `$second`
+    await ctrlClick(3);
+    expect(selected()).toBe('second');
+
+    // `$other.field` is a field of another form
+    await ctrlClick(3);
+    expect(selected()).toBe('second');
     wrapper.unmount();
   });
 });
