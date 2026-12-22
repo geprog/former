@@ -35,10 +35,7 @@ export function usePresets() {
   ]);
 }
 
-/**
- * The components of the preset with a show if formula, the formula props of the preset and a calculation field.
- * Only called for the active preset, as `useFormulaProps` provides its components to the formula editors below.
- */
+/** The components of the preset with a show if formula, the formula props of the preset and a calculation field. */
 export function useFormulaComponents(preset: MaybeRefOrGetter<PlaygroundPreset>) {
   return useFormulaProps(() => toValue(preset).components, () => toValue(preset).formulaProps, {
     engine,

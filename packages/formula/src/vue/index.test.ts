@@ -879,6 +879,32 @@ describe('formulas in the builder', () => {
     expect(counts).toEqual([1, 1]);
   });
 
+  it('evaluates formula props with the variables of the form with withFormulaProps alone', async () => {
+    const formComponents = withFormulaProps(builderComponents, formulaProps, { engine });
+    const Host = defineComponent({
+      setup() {
+        provideFormulaEngine(engine);
+        return () => h(Former, {
+          schema: [
+            { type: 'repeater', name: 'rows' },
+            {
+              type: 'number',
+              name: 'value',
+              props: { label: 'Value', maxFormula: 'count($rows)' },
+            },
+          ],
+          data: {},
+          components: formComponents,
+          mode: 'edit',
+        });
+      },
+    });
+    const wrapper = mount(Host);
+    await flushPromises();
+    // a list without data
+    expect(wrapper.find('[data-label="Value"]').attributes('data-max')).toBe('0');
+  });
+
   it('validates the field of a prop or the one of its formula, whichever is shown', async () => {
     const { schema, schemaValid, propsValid, propsForm, select } = mountBuilder([
       {

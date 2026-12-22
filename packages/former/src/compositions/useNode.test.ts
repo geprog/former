@@ -324,6 +324,9 @@ describe('useNode', () => {
         scopes: [
           { data: data.value, path: [] },
         ],
+        components: expect.objectContaining({
+          [FIELD_TYPE]: expect.objectContaining({ validation }),
+        }),
       });
     });
 

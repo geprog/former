@@ -70,6 +70,7 @@ function areNodesValid(nodes: SchemaNode[], data: FieldData | FormData, scopes: 
         path: dataPathOfNode(node, scopes, components),
         scopes,
         schema,
+        components,
         ...(editedNode
           ? { editedNode }
           : {}),

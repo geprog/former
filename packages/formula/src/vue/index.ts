@@ -25,7 +25,6 @@ export { FormulaCalculation, FormulaSwitch };
 
 const ENGINE_KEY: InjectionKey<FormulaEngine> = Symbol('formulaEngine');
 const SOURCES_KEY: InjectionKey<ComputedRef<FormulaSource[]>> = Symbol('formulaSources');
-const COMPONENTS_KEY: InjectionKey<ComputedRef<FormComponents>> = Symbol('formulaComponents');
 
 // the variables of the schemas of forms by their components, which are derived once per schema and follow its changes
 const variablesOfSchemas = new WeakMap<object, WeakMap<object, ComputedRef<FormulaVariable[]>>>();
@@ -115,7 +114,6 @@ export type UseFormulaOptions = FormulaSetupOptions & {
 export function useFormula(formula: MaybeRefOrGetter<string | null | undefined>, options: UseFormulaOptions = {}) {
   const { engine, sources } = useSetup(options);
   const nodeContext = useFormNode();
-  const components = inject(COMPONENTS_KEY, undefined);
   const result = computed<EvaluationResult | undefined>(() => {
     const text = toValue(formula);
     if (typeof text !== 'string' || !text.trim()) {
@@ -124,7 +122,7 @@ export function useFormula(formula: MaybeRefOrGetter<string | null | undefined>,
     return engine.evaluateDetailed(text, {
       scopes: nodeContext.value?.scopes,
       sources: sources.value,
-      variables: toValue(options.variables) ?? formVariables(engine, nodeContext.value?.schema, components?.value),
+      variables: toValue(options.variables) ?? formVariables(engine, nodeContext.value?.schema, nodeContext.value?.components),
       expect: options.expect,
     });
   });
@@ -299,7 +297,6 @@ function wrapComponent(component: Component, propTypes: Record<string, FormulaPr
       const engine = useFormulaEngine();
       const sources = useFormulaSources();
       const nodeContext = useFormNode();
-      const components = inject(COMPONENTS_KEY, undefined);
       // evaluated while rendering, so that the component is rendered again when a referenced value changes
       return () => {
         const props: Record<string, unknown> = { ...attrs };
@@ -311,7 +308,7 @@ function wrapComponent(component: Component, propTypes: Record<string, FormulaPr
             props[prop] = engine.evaluate(formula, {
               scopes: nodeContext.value?.scopes,
               sources: sources.value,
-              variables: formVariables(engine, nodeContext.value?.schema, components?.value),
+              variables: formVariables(engine, nodeContext.value?.schema, nodeContext.value?.components),
               expect: expectedTypes[type],
               missing: 'fail',
             });
@@ -559,8 +556,6 @@ export function useFormulaProps(
     sources: () => sources.value,
     translate: (key, named) => t(key, named ?? {}),
   }));
-  // for the editors of the formulas, which need to know the fields of the form (see `useFormulaEditorContext`)
-  provide(COMPONENTS_KEY, result);
   return result;
 }
 
@@ -572,8 +567,9 @@ export function useFormulaProps(
 export function useFormulaEditorContext(expect?: MaybeRefOrGetter<ExpectedType | undefined>) {
   const engine = useFormulaEngine();
   const sources = useFormulaSources();
-  const components = inject(COMPONENTS_KEY, undefined);
+  // the props form of the builder has the components of the form, which give the fields of the edited node's schema
+  const nodeContext = useFormNode();
   const editedNode = useEditedNode();
-  const context = computed(() => formulaContextOf(engine, components?.value ?? {}, sources.value, editedNode.value, toValue(expect)));
+  const context = computed(() => formulaContextOf(engine, nodeContext.value?.components ?? {}, sources.value, editedNode.value, toValue(expect)));
   return { engine, sources, context, editedNode };
 }

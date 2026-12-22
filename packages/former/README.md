@@ -275,7 +275,7 @@ For conditions written as formulas, see [`@former-ui/formula`](https://github.co
 
 ### The node of a component
 
-Components rendered by Former can get the node they are rendered for with `useFormNode()`: the `node`, the `path` of its data and the `scopes` of data containing it, like the context of the validation below. Components in the props form of the builder get the node whose props are edited with `useEditedNode()`: the `node`, its parents (`path`) and the whole `schema`, e.g. to offer the fields of the form as choices.
+Components rendered by Former can get the node they are rendered for with `useFormNode()`: the `node`, the `path` of its data and the `scopes` of data containing it, like the context of the validation below, read-only except for the `components` of the form. Components in the props form of the builder get the node whose props are edited with `useEditedNode()`: the `node`, its parents (`path`) and the whole `schema`, e.g. to offer the fields of the form as choices.
 
 ## Form data and validation
 
@@ -313,6 +313,7 @@ The second parameter of the validation is the context of the node, so the valida
 - `path`: the path of the data of the node in the form data, e.g. `['periods', 1, 'end']`
 - `node`: the node itself
 - `schema`: the schema of the form the node is in (while validating props, the props schema of its component)
+- `components`: the components of the form the node is in
 - `editedNode`: only while validating props (in the props form or the validation of the schema in build mode), the node whose props they are, with its parents (`path`) and the whole `schema`
 
 ```ts

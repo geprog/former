@@ -1,4 +1,5 @@
 import type { DeepReadonly, PropType } from 'vue';
+import type { FormNodeContext } from './useFormNode';
 import type { EditedNode, FormComponents, FormData, SchemaNode, ShowIfContext, ValidationContext } from '~/types';
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,7 +11,7 @@ import FormNodeProps from '~/components/FormNodeProps.vue';
 import FormRenderer from '~/components/FormRenderer.vue';
 import { useEditedNode, useFormNode } from './useFormNode';
 
-const seen: { label?: string; node?: DeepReadonly<ValidationContext>; edited?: DeepReadonly<EditedNode> }[] = [];
+const seen: { label?: string; node?: FormNodeContext; edited?: DeepReadonly<EditedNode> }[] = [];
 
 const Field = defineComponent({
   props: {
@@ -135,7 +136,7 @@ describe('useFormNode', () => {
   });
 
   it('is undefined outside of a form', () => {
-    let context: DeepReadonly<ValidationContext> | undefined = {} as ValidationContext;
+    let context: FormNodeContext | undefined = {} as FormNodeContext;
     mount(defineComponent({
       setup() {
         context = useFormNode().value;

@@ -59,6 +59,8 @@ export type ValidationContext = {
   scopes: DataScope[];
   // the schema of the form the node is in (the props schema of its component while validating props)
   schema?: SchemaNode[];
+  // the components of the form the node is in
+  components?: FormComponents;
   // set while validating props, the node whose props they are (e.g. to check a name against the rest of the schema)
   editedNode?: EditedNode;
 };

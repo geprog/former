@@ -83,6 +83,7 @@ export default function useNode(node: Ref<InternalSchemaNode>) {
     node: node.value,
     path: dataPath.value,
     scopes: dataScopes.value,
+    components: components.value,
     ...(schema
       ? { schema: schema.value }
       : {}),
