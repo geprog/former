@@ -16,9 +16,17 @@ export type InternalSchemaNode<Props = { [key: string]: any }> = Omit<SchemaNode
   children?: NodeChildren<InternalSchemaNode<Props>>;
 };
 
-export type ShowIfPredicate = (node: SchemaNode, data: FormData, schema: SchemaNode[]) => boolean;
+// where the node of a show if condition is in the data, e.g. to resolve the current repeater item
+export type ShowIfContext = {
+  // the path of the data of the node in the form data
+  path: DataPath;
+  // all scopes containing the node from the closest to the form data (see `ValidationContext`)
+  scopes: DataScope[];
+};
 
-export type InternalShowIfPredicate = (node: SchemaNode) => boolean;
+export type ShowIfPredicate = (node: SchemaNode, data: FormData, schema: SchemaNode[], context: ShowIfContext) => boolean;
+
+export type InternalShowIfPredicate = (node: SchemaNode, scopes: DataScope[]) => boolean;
 
 // the path of data in the form data, e.g. `['items', 1, 'title']`
 export type DataPath = ReadonlyArray<string | number>;
@@ -31,6 +39,19 @@ export type DataScope = {
   path: DataPath;
 };
 
+// the node of the schema whose props are edited in the props form of the builder
+export type EditedNode = {
+  // identifies the node while it is edited, as each change of its props replaces the object of the node
+  id: string;
+  node: SchemaNode;
+  // the parents of the node from the top of the schema down to it (see `getNodePath`)
+  path: SchemaNode[];
+  // the whole schema the node is part of
+  schema: SchemaNode[];
+  // selects another node of the schema in the builder, e.g. the field a formula refers to
+  select?: (node: SchemaNode) => void;
+};
+
 export type ValidationContext = {
   node: SchemaNode;
   // the path of the data of the node in the form data
@@ -38,6 +59,10 @@ export type ValidationContext = {
   // all scopes containing the node from the closest to the form data,
   // e.g. `[repeater item, group, form]` for a field in a repeater item inside of a group
   scopes: DataScope[];
+  // the schema of the form the node is in (the props schema of its component while validating props)
+  schema?: SchemaNode[];
+  // set while validating props, the node whose props they are (e.g. to check a name against the rest of the schema)
+  editedNode?: EditedNode;
 };
 
 export type Mode = 'edit' | 'read' | 'build';
@@ -60,11 +85,19 @@ export type FormFieldType = {
   // whether the data of the component is a list whose items each render its children (e.g. a repeater),
   // only needed to detect lists without data, as an array is detected as list anyway
   isList?: boolean;
-  // the children the component renders, if it doesn't render all of them (e.g. columns only render the children of their columns)
-  shownChildren?: (node: SchemaNode) => SchemaNode[];
+  // the children the component renders, if it doesn't render all of them (e.g. columns only render the children of their columns),
+  // `data` is the data of the node (for layout components the data around it)
+  shownChildren?: (node: SchemaNode, data?: FieldData | FormData) => SchemaNode[];
 };
 
 export type FormComponents = { [key: string]: FormFieldType };
+
+// the type a prop has when it is calculated by a formula, `date` props hold ISO dates (YYYY-MM-DD)
+export type FormulaPropType = 'number' | 'boolean' | 'string' | 'date';
+
+// the props of each component that may be calculated by a formula, declared by presets so that
+// e.g. `@former-ui/formula` can add a `<prop>Formula` prop for them without the preset depending on it
+export type FormulaPropsMap = { [componentType: string]: { [prop: string]: FormulaPropType } };
 
 export type Texts = {
   dragHint: string;

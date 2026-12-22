@@ -1,49 +1,19 @@
-import type { FormComponents, SchemaNode } from '@former-ui/former';
-import { useFormComponents as useNuxtUiFormComponents } from '@former-ui/preset-nuxt-ui';
-import { computed, markRaw } from 'vue';
+import type { FormComponents, FormulaPropsMap } from '@former-ui/former';
+import type { MaybeRefOrGetter } from 'vue';
+import { FormulaEditor } from '@former-ui/formula-editor';
+import { useFormulaProps } from '@former-ui/formula/vue';
+import { formulaProps, useFormComponents as useNuxtUiFormComponents } from '@former-ui/preset-nuxt-ui';
+import { computed, toValue } from 'vue';
+import { engine, playgroundSource } from './formula';
 import { sampleFormComponents } from './sample';
-import ShowIfSelect from './ShowIfSelect.vue';
 
 export type PlaygroundPreset = {
   id: string;
   label: string;
   components: FormComponents;
+  // the props of its components which may be formulas (e.g. `max`)
+  formulaProps: FormulaPropsMap;
 };
-
-const showIfProp: SchemaNode = {
-  type: 'showIf',
-  name: 'showIf',
-  props: { label: 'Show if the field has a value' },
-};
-
-// selects the field the visibility of an element depends on, only used in the props form
-const showIfComponent: FormComponents[string] = {
-  label: 'Show if',
-  component: markRaw(ShowIfSelect),
-  propsSchema: [
-    { type: 'text', name: '$name' },
-  ],
-  internal: true,
-};
-
-// adds the playground's show if setting to the components of a preset
-function withShowIf(components: FormComponents): FormComponents {
-  return {
-    ...Object.fromEntries(
-      Object.entries(components).map(([type, component]) => [
-        type,
-        {
-          ...component,
-          propsSchema: [
-            ...(component.propsSchema ?? []),
-            showIfProp,
-          ],
-        },
-      ]),
-    ),
-    showIf: showIfComponent,
-  };
-}
 
 // presets the user can choose from in the playground; add new presets here
 export function usePresets() {
@@ -53,12 +23,27 @@ export function usePresets() {
     {
       id: 'sample',
       label: 'Sample components',
-      components: withShowIf(sampleFormComponents),
+      components: sampleFormComponents,
+      formulaProps: {},
     },
     {
       id: 'nuxt-ui',
       label: 'Nuxt UI preset',
-      components: withShowIf(nuxtUiFormComponents.value),
+      components: toValue(nuxtUiFormComponents),
+      formulaProps,
     },
   ]);
+}
+
+/**
+ * The components of the preset with a show if formula, the formula props of the preset and a calculation field.
+ * Only called for the active preset, as `useFormulaProps` provides its components to the formula editors below.
+ */
+export function useFormulaComponents(preset: MaybeRefOrGetter<PlaygroundPreset>) {
+  return useFormulaProps(() => toValue(preset).components, () => toValue(preset).formulaProps, {
+    engine,
+    sources: [playgroundSource],
+    editor: { component: FormulaEditor },
+    calculation: true,
+  });
 }

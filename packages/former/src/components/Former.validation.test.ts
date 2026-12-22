@@ -7,8 +7,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, markRaw } from 'vue';
 import * as yup from 'yup';
 import { z } from 'zod';
+import FormContent from './FormContent.vue';
 import FormDataProvider from './FormDataProvider.vue';
 import Former from './Former.vue';
+import FormNodeProps from './FormNodeProps.vue';
 import FormRenderer from './FormRenderer.vue';
 
 const TextField = defineComponent({
@@ -774,5 +776,116 @@ describe('validation of components', () => {
     });
     await settle();
     expect(last(schemaValid)).toBe(true);
+  });
+
+  it('validates only the children of the props a component shows for the props', async () => {
+    const schemaValid: boolean[] = [];
+    // like a switch between the field of a prop and the one of its formula, which shows one of them
+    const propsComponents: FormComponents = {
+      ...validatedComponents,
+      either: {
+        label: 'Either',
+        component: markRaw(defineComponent({
+          setup: () => () => h(FormRenderer),
+        })),
+        propsSchema: [],
+        internal: true,
+        shownChildren: (node, data) => (node.children as Record<string, SchemaNode[]>)[(data as FormData | undefined)?.label
+          ? 'label'
+          : 'required'] ?? [],
+      },
+      number: {
+        ...validatedComponents.number,
+        propsSchema: [
+          { type: 'text', name: '$name' },
+          {
+            type: 'either',
+            children: {
+              required: [
+                {
+                  type: 'text',
+                  name: 'title',
+                  props: { required: true },
+                },
+              ],
+              label: [
+                { type: 'text', name: 'label' },
+              ],
+            },
+          },
+        ],
+      },
+    };
+    const wrapper = mount(Former, {
+      props: {
+        schema: [
+          {
+            type: 'number',
+            name: 'count',
+            props: { label: 'Count' },
+          },
+        ],
+        components: propsComponents,
+        mode: 'build',
+        onSchemaValid: (value: boolean) => schemaValid.push(value),
+      },
+    });
+    await settle();
+    expect(last(schemaValid)).toBe(true);
+
+    await wrapper.setProps({
+      schema: [
+        { type: 'number', name: 'count' },
+      ],
+    });
+    await settle();
+    expect(last(schemaValid)).toBe(false);
+  });
+
+  it('doesn\'t validate the fields of the props form again when another prop changes', async () => {
+    const validation = vi.fn(() => z.number().nullish());
+    const propsComponents: FormComponents = {
+      ...validatedComponents,
+      counted: {
+        ...validatedComponents.number,
+        internal: true,
+        validation,
+      },
+      number: {
+        ...validatedComponents.number,
+        propsSchema: [
+          { type: 'text', name: '$name' },
+          { type: 'counted', name: 'max' },
+          { type: 'text', name: 'label' },
+        ],
+      },
+    };
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(Former, {
+        schema: [
+          {
+            type: 'number',
+            name: 'count',
+            props: { label: 'Count', max: 3 },
+          },
+        ],
+        components: propsComponents,
+        mode: 'build',
+      }, () => [
+        h('div', { 'data-content': '' }, h(FormContent)),
+        h('div', { 'data-props': '' }, h(FormNodeProps)),
+      ]),
+    }));
+    await settle();
+    await wrapper.find('[data-content] [data-node]').trigger('click');
+    await settle();
+    const label = wrapper.find('[data-props]').findAll('input').find(input => (input.element as HTMLInputElement).value === 'Count')!;
+    validation.mockClear();
+    await label.setValue('Counts');
+    await settle();
+    await label.setValue('Counts!');
+    await settle();
+    // once per change by the validation of the schema, but not again by the field of the props form
+    expect(validation).toHaveBeenCalledTimes(2);
   });
 });
