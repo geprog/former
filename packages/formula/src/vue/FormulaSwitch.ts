@@ -1,30 +1,31 @@
 import type { FieldData, FormData, SchemaNode } from '@former-ui/former';
 import type { PropType } from 'vue';
-import { FormRenderer, useEditedNode } from '@former-ui/former';
-import { defineComponent, h, ref, watch } from 'vue';
+import { FormRenderer } from '@former-ui/former';
+import { computed, defineComponent, h } from 'vue';
 
-function isSet(value: unknown): boolean {
-  return value !== undefined && value !== null && value !== '';
+/**
+ * Whether the props `data` use the formula of a prop: its key is there, even without a formula yet (`null`, like a
+ * cleared field), as switching to the formula removes the fixed value and adds the formula, and switching back the other way.
+ */
+function usesFormula(data: unknown, formulaProp: unknown): boolean {
+  return typeof formulaProp === 'string' && data !== null && typeof data === 'object' && !Array.isArray(data)
+    && formulaProp in data;
 }
 
 /**
- * The children of a switch (see `FormulaSwitch`) whose field is shown for the props `data`: the field of the formula
- * if it is set, otherwise the one of the fixed value, so that only one of them is validated.
+ * The children of a switch (see `FormulaSwitch`) whose field is shown for the props `data`, so that the shown field
+ * is the one validated.
  */
 export function shownChildrenOfSwitch(node: SchemaNode, data?: FieldData | FormData): SchemaNode[] {
-  const fields = (data !== null && typeof data === 'object' && !Array.isArray(data)
-    ? data
-    : {}) as Record<string, unknown>;
   const children = (node.children ?? {}) as Record<string, SchemaNode[] | undefined>;
-  const formulaProp = node.props?.formulaProp;
-  return (typeof formulaProp === 'string' && isSet(fields[formulaProp])
+  return (usesFormula(data, node.props?.formulaProp)
     ? children.formula
     : children.value) ?? [];
 }
 
 /**
  * Shows either the field of a prop (its child in the category `value`) or the field of its formula (in `formula`),
- * with a button to switch between them, which clears the other one, so that only one of them is set.
+ * with a button to switch between them, which removes the other one, so that only one of them is set.
  * It is a layout component, so its model value is the props of the node.
  */
 export const FormulaSwitch = defineComponent({
@@ -42,33 +43,20 @@ export const FormulaSwitch = defineComponent({
   },
   emits: ['update:modelValue'],
   setup(props, { emit }) {
-    const data = () => (props.modelValue ?? {}) as Record<string, unknown>;
-    const isFormula = ref(isSet(data()[props.formulaProp]));
-
-    // the props form keeps its fields for another node of the same type, whose prop may be set the other way or not at all
-    const editedNode = useEditedNode();
-    watch(() => editedNode.value?.id, () => {
-      isFormula.value = isSet(data()[props.formulaProp]);
-    });
-
-    // follows the data, e.g. when it is changed from outside, while a cleared field keeps its mode
-    watch(() => [data()[props.formulaProp], data()[props.prop]], ([formula, value]) => {
-      if (isSet(formula)) {
-        isFormula.value = true;
-      }
-      else if (isSet(value)) {
-        isFormula.value = false;
-      }
-    });
+    // follows the data only, so that it is shown like it is validated (see `shownChildrenOfSwitch`)
+    const isFormula = computed(() => usesFormula(props.modelValue, props.formulaProp));
 
     function toggle() {
-      const next = {
-        ...data(),
+      const next: Record<string, unknown> = {
+        ...props.modelValue,
       };
-      delete next[isFormula.value
-        ? props.formulaProp
-        : props.prop];
-      isFormula.value = !isFormula.value;
+      if (isFormula.value) {
+        delete next[props.formulaProp];
+      }
+      else {
+        delete next[props.prop];
+        next[props.formulaProp] = null;
+      }
       emit('update:modelValue', next);
     }
 

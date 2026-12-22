@@ -102,7 +102,6 @@ export function isNodeValid(node: InternalSchemaNode, components: FormComponents
   // the props are edited in a form of their own (see `FormNodeProps`), so they are the only scope of their validation
   const propsData: FormData = { $name: node.name, ...node.props };
   const editedNode: EditedNode = {
-    id: node._id,
     node,
     path: getNodePath(schema, node._id) ?? [],
     schema,

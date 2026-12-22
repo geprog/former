@@ -269,7 +269,6 @@ describe('withFormulaProps', () => {
         { data: node.props, path: [] },
       ],
       editedNode: {
-        id: 'node',
         node,
         path: [],
         schema: [node],
@@ -550,12 +549,13 @@ describe('formulaSwitch', () => {
     expect((withFormula.find('[data-formula-switch] textarea').element as HTMLTextAreaElement).value).toBe('$a * 2');
   });
 
-  it('switches between the fixed value and the formula and clears the other one', async () => {
+  it('switches between the fixed value and the formula and removes the other one', async () => {
     const { wrapper, data } = mountProps({ $name: 'value', max: 5 });
     await flushPromises();
     await wrapper.find('[data-formula-switch-toggle]').trigger('click');
     await flushPromises();
-    expect(data.value).toEqual({ $name: 'value' });
+    // the formula has no value yet, like a cleared field
+    expect(data.value).toEqual({ $name: 'value', maxFormula: null });
     expect(wrapper.find('[data-formula-switch]').attributes('data-formula-switch')).toBe('formula');
     const toggle = wrapper.find('[data-formula-switch-toggle]');
     expect(toggle.attributes()).toMatchObject({ 'title': 'Use fixed value', 'aria-label': 'Use fixed value', 'aria-pressed': 'true' });
@@ -879,23 +879,43 @@ describe('formulas in the builder', () => {
     expect(counts).toEqual([1, 1]);
   });
 
-  it('validates only the field of a prop or the one of its formula, whichever is set', async () => {
-    const { schemaValid, propsValid, propsForm, select } = mountBuilder([
+  it('validates the field of a prop or the one of its formula, whichever is shown', async () => {
+    const { schema, schemaValid, propsValid, propsForm, select } = mountBuilder([
       {
         type: 'number',
         name: 'value',
-        props: { label: 'Value', maxFormula: '1' },
+        props: { label: 'Value', max: 3 },
       },
     ]);
     await flushPromises();
     await select(0);
-    expect(propsForm().find('[data-formula-switch]').attributes('data-formula-switch')).toBe('formula');
+    const mode = () => propsForm().find('[data-formula-switch]').attributes('data-formula-switch');
+    const toggle = async () => {
+      await propsForm().find('[data-formula-switch-toggle]').trigger('click');
+      await flushPromises();
+    };
+    expect(mode()).toBe('value');
+    expect(propsValid.value).toBe(true);
+
+    // the required fixed value is removed, but the empty formula is shown and validated instead
+    await toggle();
+    expect(mode()).toBe('formula');
+    expect(schema.value[0]!.props).toEqual({ label: 'Value', maxFormula: null });
     expect(propsValid.value).toBe(true);
     expect(schemaValid.value).toBe(true);
 
-    // a required prop without value and formula
+    // a cleared formula keeps its field
+    await propsForm().find('textarea').setValue('1');
     await propsForm().find('textarea').setValue('');
     await flushPromises();
+    expect(mode()).toBe('formula');
+    expect(schemaValid.value).toBe(true);
+
+    // back at the required fixed value, which has no value
+    await toggle();
+    expect(mode()).toBe('value');
+    expect(schema.value[0]!.props).toEqual({ label: 'Value' });
+    expect(propsValid.value).toBe(false);
     expect(schemaValid.value).toBe(false);
   });
 

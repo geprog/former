@@ -239,7 +239,7 @@ The form being edited or filled is **the implicit `form` source**. It is always 
 
 Formula props are stored under their own key next to the static prop: `min` and `minFormula`. Rules:
 
-- The props form shows **one field per prop** with a switch between "fixed value" and "formula" (**decided**). Switching clears the other key, so only one of them is set. The fixed value keeps the preset's own input (e.g. the date picker), and a schema stays valid without the formula package.
+- The props form shows **one field per prop** with a switch between "fixed value" and "formula" (**decided**). Switching removes the other key, so only one of them is set. The formula key marks the formula mode even without a formula (`null`), so the shown field is the validated one. The fixed value keeps the preset's own input (e.g. the date picker), and a schema stays valid without the formula package.
 - If a formula prop is set, it **wins** over the static prop (only relevant for schemas edited by hand).
 - If the formula evaluates to `undefined` (syntax error, missing data, wrong type), the constraint is **not applied**. It does not fall back to the static value, because that would mix two different meanings without showing it.
 
