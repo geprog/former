@@ -27,8 +27,10 @@
         </button>
       </slot>
     </div>
+    <!-- created again for each node, so that no field keeps the state of the previous node (e.g. its undo history) -->
     <Former
       v-if="selectedNodePropsSchema"
+      :key="selectedNode._id"
       v-model:data="data"
       :schema="selectedNodePropsSchema"
       mode="edit"

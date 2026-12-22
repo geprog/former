@@ -372,7 +372,7 @@ describe('formulaEditor go to definition', () => {
   });
 });
 
-describe('formulaEditor go to definition in the builder', () => {
+describe('formulaEditor in the builder', () => {
   const TextField = defineComponent({
     props: { label: String, modelValue: null },
     emits: ['update:modelValue'],
@@ -451,8 +451,39 @@ describe('formulaEditor go to definition in the builder', () => {
       await wrapper.find('[data-props] [data-formula-editor] > div.relative').trigger('mousedown', { ctrlKey: true });
       await flushPromises();
     };
-    return { wrapper, ctrlClick };
+    const editor = () => editorRef.value!.editor!;
+    return { wrapper, ctrlClick, editor };
   }
+
+  it('doesn\'t undo the changes of another node', async () => {
+    const { wrapper, editor } = mountBuilder([
+      {
+        type: 'text',
+        name: 'first',
+        props: { showIf: '$second == "x"' },
+      },
+      {
+        type: 'text',
+        name: 'second',
+        props: { showIf: '$first == "y"' },
+      },
+    ], []);
+    await flushPromises();
+    const nodes = () => wrapper.findAll('[data-content] [data-node]');
+    await nodes()[0]!.trigger('click');
+    await flushPromises();
+    editor().commands.insertContentAt(editor().state.doc.content.size - 1, ' and true');
+    await flushPromises();
+    expect(editor().getText()).toBe('$second == "x" and true');
+
+    await nodes()[1]!.trigger('click');
+    await flushPromises();
+    expect(editor().getText()).toBe('$first == "y"');
+    editor().commands.undo();
+    await flushPromises();
+    expect(editor().getText()).toBe('$first == "y"');
+    wrapper.unmount();
+  });
 
   it('selects the field of a variable of the form, but not the one of another form', async () => {
     const { wrapper, ctrlClick } = mountBuilder([
