@@ -119,6 +119,17 @@ describe('analyze', () => {
     expect(codes('1 + # (\n').map(([code]) => code)).toEqual(['syntax']);
   });
 
+  it('reports the missing quote of a text instead of the brackets in it', () => {
+    expect(analyze('equalText($text, "x)').diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'syntax',
+        params: {
+          message: expect.stringContaining('End of string'),
+        },
+      }),
+    ]);
+  });
+
   it('reports the syntax error of mathjs if the brackets are balanced', () => {
     expect(codes('max(1 2)').map(([code]) => code)).toEqual(['syntax']);
   });

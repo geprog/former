@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeFormula, stringValue, tokenize } from './lexer';
+import { isClosedString, normalizeFormula, stringValue, tokenize } from './lexer';
 
 describe('tokenize', () => {
   it('splits formulas into tokens, also when they are half typed', () => {
@@ -67,6 +67,19 @@ describe('normalizeFormula', () => {
 
   it('keeps `#` and line breaks inside of strings', () => {
     expect(normalizeFormula('equalText($a, "a#b") # comment')).toBe('equalText($a, "a#b")          ');
+  });
+});
+
+describe('isClosedString', () => {
+  it.each([
+    ['"a"', true],
+    ['\'a\'', true],
+    ['"a\\\\"', true],
+    ['"', false],
+    ['"a', false],
+    ['"a\\"', false],
+  ])('%s is closed: %s', (text, closed) => {
+    expect(isClosedString(tokenize(text)[0]!)).toBe(closed);
   });
 });
 

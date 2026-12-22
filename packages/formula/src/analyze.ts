@@ -2,7 +2,7 @@ import type { ConstantNode, FunctionAssignmentNode, FunctionNode, MathNode, Oper
 import type { FormulaEngine } from './engine';
 import type { Analysis, Diagnostic, DiagnosticCode, FormulaContext, FormulaSource, FormulaValueType, FormulaVariable, Reference, Token } from './types';
 import { isListInScope, scanItemScopes } from './itemScope';
-import { normalizeFormula, stringValue, tokenize } from './lexer';
+import { isClosedString, normalizeFormula, stringValue, tokenize } from './lexer';
 import { dotProperty } from './mathNodes';
 
 /** The functions of mathjs that compare their arguments as text. */
@@ -100,6 +100,11 @@ const CLOSING: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 
 /** The brackets of a formula which aren't closed, close no bracket or close one of another kind. */
 function bracketErrors(tokens: Token[]): { code: DiagnosticCode; token: Token; params: Diagnostic['params'] }[] {
+  // the brackets after the quote of an unclosed text are part of it, so mathjs tells better what is wrong
+  const last = tokens.at(-1);
+  if (last?.type === 'string' && !isClosedString(last)) {
+    return [];
+  }
   const errors: { code: DiagnosticCode; token: Token; params: Diagnostic['params'] }[] = [];
   const open: Token[] = [];
   for (const token of tokens) {

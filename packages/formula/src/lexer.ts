@@ -40,7 +40,8 @@ function match(pattern: RegExp, text: string, index: number): string | undefined
   return pattern.exec(text)?.[0] || undefined;
 }
 
-function stringEnd(text: string, start: number): number {
+/** The position of the closing quote of the string starting at `start`, or the end of the text if it isn't closed. */
+function closingQuote(text: string, start: number): number {
   const quote = text[start];
   let index = start + 1;
   while (index < text.length && text[index] !== quote) {
@@ -48,8 +49,17 @@ function stringEnd(text: string, start: number): number {
       ? 2
       : 1;
   }
+  return Math.min(index, text.length);
+}
+
+function stringEnd(text: string, start: number): number {
   // an unterminated string (e.g. while typing) reaches to the end
-  return Math.min(index + 1, text.length);
+  return Math.min(closingQuote(text, start) + 1, text.length);
+}
+
+/** Whether a string token has its closing quote, otherwise it runs to the end of the formula (e.g. while typing). */
+export function isClosedString(token: Token): boolean {
+  return token.type === 'string' && closingQuote(token.text, 0) < token.text.length;
 }
 
 /**
