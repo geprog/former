@@ -179,7 +179,7 @@ describe('useEditedNode', () => {
       { type: 'repeater', name: 'rows' },
     ]);
     expect(labelProp.edited?.schema).toMatchObject(schema);
-    expect(labelProp.node?.editedNode).toBe(labelProp.edited);
+    expect(labelProp.node).not.toHaveProperty('editedNode');
 
     // selects another node, e.g. the field a formula refers to
     labelProp.edited!.select!(labelProp.edited!.path[0]! as SchemaNode);

@@ -6,8 +6,9 @@ import { inject } from './injectProvide';
 /**
  * What a component learns about the node it is rendered for (see `useFormNode`): the node, the path of its data and
  * the scopes of the data it is in, read-only, and the components of the form.
+ * The node whose props are edited is available with `useEditedNode` instead.
  */
-export type FormNodeContext = DeepReadonly<Omit<ValidationContext, 'components'>> & Pick<ValidationContext, 'components'>;
+export type FormNodeContext = DeepReadonly<Omit<ValidationContext, 'components' | 'editedNode'>> & Pick<ValidationContext, 'components'>;
 
 /**
  * The node a component is rendered for, with the path of its data and the scopes of the data it is in
@@ -17,13 +18,18 @@ export type FormNodeContext = DeepReadonly<Omit<ValidationContext, 'components'>
  */
 export function useFormNode(): ComputedRef<FormNodeContext | undefined> {
   const nodeContext = inject('nodeContext', false);
-  return computed(() => (nodeContext?.value
-    ? {
-        ...readonly(nodeContext.value) as DeepReadonly<ValidationContext>,
-        // the components aren't data, and a read-only view would change their type
-        components: nodeContext.value.components,
-      }
-    : undefined));
+  return computed(() => {
+    if (!nodeContext?.value) {
+      return undefined;
+    }
+    // the edited node is part of the context for validation functions only, components use `useEditedNode`
+    const { editedNode: _editedNode, ...context } = nodeContext.value;
+    return {
+      ...readonly(context) as DeepReadonly<typeof context>,
+      // the components aren't data, and a read-only view would change their type
+      components: context.components,
+    };
+  });
 }
 
 /**
