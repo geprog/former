@@ -8,7 +8,6 @@ export type SchemaNode<Props = { [key: string]: any }> = {
   name?: string;
   props?: Props;
   children?: NodeChildren<SchemaNode<Props>>;
-  showIf?: string;
 };
 
 export type InternalSchemaNode<Props = { [key: string]: any }> = Omit<SchemaNode<Props>, 'children'> & {

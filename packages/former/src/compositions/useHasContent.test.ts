@@ -206,9 +206,15 @@ describe('useHasContent in a form', () => {
   });
 
   it('ignores nodes hidden by their show if condition', () => {
-    const hiddenImage: SchemaNode = { ...image, showIf: 'hidden' };
-    const hiddenText: SchemaNode = { ...text, showIf: 'hidden' };
-    const showIf = (node: SchemaNode) => node.showIf !== 'hidden';
+    const hiddenImage: SchemaNode = {
+      ...image,
+      props: { ...image.props, showIf: 'hidden' },
+    };
+    const hiddenText: SchemaNode = {
+      ...text,
+      props: { ...text.props, showIf: 'hidden' },
+    };
+    const showIf = (node: SchemaNode) => node.props?.showIf !== 'hidden';
 
     expect(hasContentInForm([hiddenImage, hiddenText], { a: 'value' }, { showIf })).toBe(false);
   });
