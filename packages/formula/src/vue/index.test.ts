@@ -136,7 +136,7 @@ function mountForm(schema: SchemaNode[], data: FormData, mode: 'edit' | 'build' 
         sources,
         editor: { component: FormulaInput },
       });
-      const showIf = useFormulaShowIf({ engine, sources, components: formComponents });
+      const showIf = useFormulaShowIf({ engine, sources });
       return () => h(Former, {
         'schema': schema,
         'data': dataRef.value,

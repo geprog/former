@@ -78,6 +78,7 @@ provide('showIf', (node: SchemaNode, scopes: DataScope[]) => {
   return props.showIf(node, wrappedData.value, schema.value, {
     path: dataPathOfNode(node, scopes, props.components),
     scopes,
+    components: props.components,
   });
 });
 

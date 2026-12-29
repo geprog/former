@@ -22,6 +22,8 @@ export type ShowIfContext = {
   path: DataPath;
   // all scopes containing the node from the closest to the form data (see `ValidationContext`)
   scopes: DataScope[];
+  // the components of the form, e.g. to tell which nodes are lists
+  components: FormComponents;
 };
 
 export type ShowIfPredicate = (node: SchemaNode, data: FormData, schema: SchemaNode[], context: ShowIfContext) => boolean;

@@ -261,7 +261,7 @@ Next to the selected node, Former provides its path: the parents of the node fro
 
 ### Showing nodes conditionally
 
-Pass a `showIf` predicate to `Former` to hide nodes, e.g. depending on the data. Hidden nodes are shown highlighted in build mode, their data is removed and they are not validated. Next to the node, the form data and the schema, it gets where the node is in the data: its `path` and the `scopes` of data containing it (see the context of the validation below), e.g. to resolve the repeater item of the node:
+Pass a `showIf` predicate to `Former` to hide nodes, e.g. depending on the data. Hidden nodes are shown highlighted in build mode, their data is removed and they are not validated. Next to the node, the form data and the schema, it gets where the node is in the data: its `path` and the `scopes` of data containing it (see the context of the validation below), e.g. to resolve the repeater item of the node, and the `components` of the form:
 
 ```ts
 const showIf: ShowIfPredicate = (node, data, schema, { path, scopes }) => {

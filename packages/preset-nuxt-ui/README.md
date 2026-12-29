@@ -145,7 +145,7 @@ const components = useFormulaProps(presetComponents, formulaProps, {
   engine,
   editor: { component: presetComponents.value.textarea.component },
 });
-const showIf = useFormulaShowIf({ engine, components });
+const showIf = useFormulaShowIf({ engine });
 ```
 
 Add the formula package as a Tailwind source as well (`@source '../node_modules/@former-ui/formula/dist';`, see [its README](../formula/README.md#installation)).

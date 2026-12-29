@@ -488,6 +488,7 @@ describe('component Former', () => {
       ], {
         path: ['g', 'n'],
         scopes,
+        components: COMPONENTS_FIXTURE,
       });
     });
   });

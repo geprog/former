@@ -140,8 +140,6 @@ export function useFormula(formula: MaybeRefOrGetter<string | null | undefined>,
 export type UseFormulaShowIfOptions = FormulaSetupOptions & {
   /** The prop of the nodes holding their condition. */
   prop?: string;
-  /** The components of the form, so that e.g. lists without data evaluate to `[]`. */
-  components?: MaybeRefOrGetter<FormComponents>;
 };
 
 /**
@@ -158,7 +156,8 @@ export function useFormulaShowIf(options: UseFormulaShowIfOptions = {}): ShowIfP
     if (typeof formula !== 'string' || !formula.trim()) {
       return true;
     }
-    const variables = formVariables(engine, schema, toValue(options.components));
+    // the components of the form tell e.g. its lists, so that lists without data evaluate to `[]`
+    const variables = formVariables(engine, schema, context?.components);
     const result = engine.evaluateDetailed(formula, {
       scopes: context?.scopes ?? [
         { data, path: [] },

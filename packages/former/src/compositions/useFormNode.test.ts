@@ -209,6 +209,7 @@ describe('showIf', () => {
     expect(wrapper.findAll('[data-label="Title"]')).toHaveLength(1);
     const contexts = showIf.mock.calls.filter(([node]) => node.name === 'title').map(([, , , context]) => context);
     expect(contexts).toContainEqual({
+      components,
       path: ['rows', 1, 'title'],
       scopes: [
         expect.objectContaining({

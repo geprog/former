@@ -310,7 +310,6 @@ function nodeLabel(node: SchemaNode): string {
 const formulaShowIf = useFormulaShowIf({
   engine,
   sources: [playgroundSource],
-  components: activeComponents,
 });
 const showIf: ShowIfPredicate = (...args) => !activateShowIf.value || formulaShowIf(...args);
 

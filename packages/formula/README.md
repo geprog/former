@@ -60,7 +60,7 @@ const components = useFormulaProps(presetComponents, formulaProps, {
   // the component editing formulas in the props form
   editor: { component: presetComponents.value.textarea.component },
 });
-const showIf = useFormulaShowIf({ engine, sources, components });
+const showIf = useFormulaShowIf({ engine, sources });
 </script>
 ```
 
