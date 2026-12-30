@@ -419,7 +419,10 @@ describe('form components', () => {
           ...schema[0]!,
           children: {
             'column-0': [
-              { type: 'image', showIf: 'hidden' },
+              {
+                type: 'image',
+                props: { showIf: 'hidden' },
+              },
             ],
           },
         },
@@ -430,7 +433,7 @@ describe('form components', () => {
           data: {},
           components,
           mode: 'read',
-          showIf: node => node.showIf !== 'hidden',
+          showIf: node => node.props?.showIf !== 'hidden',
         },
         global: { components: nuxtUiStubs },
       });

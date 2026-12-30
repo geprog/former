@@ -161,6 +161,35 @@ describe('useHasContent in a form', () => {
     expect(hasContentInForm([layout], { b: 'value' }, { components })).toBe(false);
   });
 
+  it('passes the data of the node to the shown children of its component', () => {
+    const layout: SchemaNode = {
+      type: 'layout',
+      children: {
+        first: [
+          { ...text, name: 'a' },
+        ],
+        second: [
+          { ...text, name: 'b' },
+        ],
+      },
+    };
+    const components = ref<FormComponents>({
+      layout: {
+        label: 'Layout',
+        propsSchema: [],
+        component: {},
+        // a layout node has the data around it
+        shownChildren: (node, data) => (node.children as Record<string, SchemaNode[]>)[(data as FormData).second
+          ? 'second'
+          : 'first']!,
+      },
+    });
+
+    expect(hasContentInForm([layout], { a: 'value' }, { components })).toBe(true);
+    expect(hasContentInForm([layout], { a: 'value', second: true }, { components })).toBe(false);
+    expect(hasContentInForm([layout], { b: 'value', second: true }, { components })).toBe(true);
+  });
+
   it('is false for components without shown children even if they have no children at all', () => {
     const components = ref<FormComponents>({
       layout: {
@@ -177,9 +206,15 @@ describe('useHasContent in a form', () => {
   });
 
   it('ignores nodes hidden by their show if condition', () => {
-    const hiddenImage: SchemaNode = { ...image, showIf: 'hidden' };
-    const hiddenText: SchemaNode = { ...text, showIf: 'hidden' };
-    const showIf = (node: SchemaNode) => node.showIf !== 'hidden';
+    const hiddenImage: SchemaNode = {
+      ...image,
+      props: { ...image.props, showIf: 'hidden' },
+    };
+    const hiddenText: SchemaNode = {
+      ...text,
+      props: { ...text.props, showIf: 'hidden' },
+    };
+    const showIf = (node: SchemaNode) => node.props?.showIf !== 'hidden';
 
     expect(hasContentInForm([hiddenImage, hiddenText], { a: 'value' }, { showIf })).toBe(false);
   });
