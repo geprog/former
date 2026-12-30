@@ -5,10 +5,14 @@ import { inject } from './injectProvide';
 
 /**
  * What a component learns about the node it is rendered for (see `useFormNode`): the node, the path of its data and
- * the scopes of the data it is in, read-only, and the components of the form.
+ * the scopes of the data it is in, read-only, the components of the form and whether the node is shown.
  * The node whose props are edited is available with `useEditedNode` instead.
  */
-export type FormNodeContext = DeepReadonly<Omit<ValidationContext, 'components' | 'editedNode'>> & Pick<ValidationContext, 'components'>;
+export type FormNodeContext = DeepReadonly<Omit<ValidationContext, 'components' | 'editedNode'>> & Pick<ValidationContext, 'components'> & {
+  // whether the node and all its parents are shown by their show if conditions, hidden nodes are still rendered in
+  // build mode, but their data is removed, so they mustn't set it again (e.g. a calculated value)
+  isShown: boolean;
+};
 
 /**
  * The node a component is rendered for, with the path of its data and the scopes of the data it is in
@@ -18,6 +22,7 @@ export type FormNodeContext = DeepReadonly<Omit<ValidationContext, 'components' 
  */
 export function useFormNode(): ComputedRef<FormNodeContext | undefined> {
   const nodeContext = inject('nodeContext', false);
+  const isShown = inject('isShown', false);
   return computed(() => {
     if (!nodeContext?.value) {
       return undefined;
@@ -28,6 +33,7 @@ export function useFormNode(): ComputedRef<FormNodeContext | undefined> {
       ...readonly(context) as DeepReadonly<typeof context>,
       // the components aren't data, and a read-only view would change their type
       components: context.components,
+      isShown: isShown?.value ?? true,
     };
   });
 }

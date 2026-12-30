@@ -124,7 +124,7 @@ describe('useFormNode', () => {
       props: { schema, data, components },
     });
     await flushPromises();
-    const context = seen.find(entry => entry.label === 'Title')!.node! as ValidationContext;
+    const context = seen.find(entry => entry.label === 'Title')!.node! as unknown as ValidationContext;
     (context.scopes[0]!.data as FormData).title = 'changed';
     (context.node.props as Record<string, unknown>).label = 'changed';
     await flushPromises();
@@ -133,6 +133,42 @@ describe('useFormNode', () => {
     expect(context.node.props).toEqual({ label: 'Title' });
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('tells whether the node and its parents are shown, as hidden nodes stay rendered in build mode', async () => {
+    seen.length = 0;
+    const hiddenRows = (node: SchemaNode) => node.name !== 'rows';
+    mount(Former, {
+      props: {
+        schema,
+        data: {
+          rows: [
+            { title: 'a' },
+          ],
+        },
+        components,
+        mode: 'build',
+        showIf: hiddenRows,
+      },
+    });
+    await flushPromises();
+    // hidden by the show if condition of its parent
+    expect(seen.find(entry => entry.label === 'Title')!.node?.isShown).toBe(false);
+
+    seen.length = 0;
+    mount(Former, {
+      props: {
+        schema,
+        data: {
+          rows: [
+            { title: 'a' },
+          ],
+        },
+        components,
+      },
+    });
+    await flushPromises();
+    expect(seen.find(entry => entry.label === 'Title')!.node?.isShown).toBe(true);
   });
 
   it('is undefined outside of a form', () => {

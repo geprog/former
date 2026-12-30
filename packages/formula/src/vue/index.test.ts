@@ -571,7 +571,7 @@ describe('formulaSwitch', () => {
 });
 
 describe('calculation', () => {
-  function mountCalculations(schema: SchemaNode[], data: FormData, mode: 'edit' | 'read' = 'edit') {
+  function mountCalculations(schema: SchemaNode[], data: FormData, mode: 'edit' | 'read' | 'build' = 'edit') {
     const dataRef = ref(data);
     const Host = defineComponent({
       setup() {
@@ -580,12 +580,14 @@ describe('calculation', () => {
           editor: { component: FormulaInput },
           calculation: true,
         });
+        const showIf = useFormulaShowIf({ engine });
         return () => h(Former, {
           'schema': schema,
           'data': dataRef.value,
           'onUpdate:data': (value: FormData) => dataRef.value = value,
           'components': formComponents.value,
           mode,
+          showIf,
         });
       },
     });
@@ -660,6 +662,35 @@ describe('calculation', () => {
     await flushPromises();
     expect(data.value.total).toBe(6);
     expect(wrapper.find('[data-label="Value"]').attributes('data-max')).toBe('7');
+  });
+
+  it('doesn\'t store its result while it is hidden, although it stays rendered in build mode', async () => {
+    const { wrapper, data } = mountCalculations([
+      { type: 'number', name: 'a' },
+      {
+        type: 'calculation',
+        name: 'total',
+        props: { label: 'Total', formula: '$a * 2', showIf: '$a > 1' },
+      },
+    ], { a: 2 }, 'build');
+    await flushPromises();
+    expect(data.value.total).toBe(4);
+
+    // hiding it removes its data
+    data.value = { ...data.value, a: 0 };
+    await flushPromises();
+    expect(wrapper.find('[data-formula-calculation]').exists()).toBe(true);
+    expect(data.value).not.toHaveProperty('total');
+
+    // a changed result of the hidden calculation isn't stored again
+    data.value = { ...data.value, a: 1 };
+    await flushPromises();
+    expect(data.value).not.toHaveProperty('total');
+
+    // shown again, it stores its result
+    data.value = { ...data.value, a: 3 };
+    await flushPromises();
+    expect(data.value.total).toBe(6);
   });
 
   it('shows the stored result in read mode', async () => {

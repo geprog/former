@@ -1,5 +1,6 @@
 import type { FieldData } from '@former-ui/former';
 import type { PropType } from 'vue';
+import { useFormNode } from '@former-ui/former';
 import { computed, defineComponent, h, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useFormula } from './index';
@@ -38,6 +39,7 @@ export const FormulaCalculation = defineComponent({
   setup(props, { emit }) {
     const { t, locale } = useI18n();
     const { value } = useFormula(() => props.formula);
+    const formNode = useFormNode();
     const stored = computed(() => (typeof value.value === 'number' || typeof value.value === 'string' || typeof value.value === 'boolean'
       ? value.value
       : undefined));
@@ -50,8 +52,10 @@ export const FormulaCalculation = defineComponent({
     watch([
       stored,
       () => props.mode,
-    ], ([result, mode]) => {
-      if (mode === 'read' || result === props.modelValue || (result === undefined && props.modelValue == null)) {
+      () => formNode.value?.isShown ?? true,
+    ], ([result, mode, isShown]) => {
+      // the data of hidden nodes is removed (they stay rendered in build mode), so their result isn't stored
+      if (mode === 'read' || !isShown || result === props.modelValue || (result === undefined && props.modelValue == null)) {
         return;
       }
       updatesInARow++;
